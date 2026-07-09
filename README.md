@@ -4,9 +4,20 @@ CacheMesh is a production-oriented learning project for building a distributed i
 
 ## Current Milestone
 
-`v0.1.0 - Project Setup`
+`v0.2.0 - Single Node Cache`
 
-Phase 1 establishes the repository structure, build configuration, documentation system, and architectural direction. No cache behavior has been implemented yet.
+Phase 2 implements the first working storage engine: a thread-safe single-node cache with `PUT`, `GET`, and `DELETE` behavior backed by `ConcurrentHashMap`.
+
+## Implemented Features
+
+- Binary-safe in-memory values using defensive `byte[]` copies
+- `PUT` insert and replace
+- `GET` lookup with `Optional<byte[]>`
+- `DELETE` with existence reporting
+- Input validation for null and blank keys
+- Immutable `CacheEntry` metadata with creation and update timestamps
+- Local concurrency test coverage
+- Basic local microbenchmark for `PUT` and `GET`
 
 ## Target Capabilities
 
@@ -42,10 +53,16 @@ CacheMesh will start as a clean single-node storage engine and evolve into a dis
 
 ## Build
 
-The project is configured for Gradle and Java 25, the latest LTS target selected for this project. This workstation currently has Java 23 installed and no global Gradle binary, so Phase 1 includes a local source verification script until the Gradle wrapper can be generated with a Java 25 toolchain.
+The project is configured for Gradle and Java 25, the latest LTS target selected for this project. This workstation currently has Java 23 installed and no global Gradle binary, so the repository includes local verification scripts until the Gradle wrapper can be generated with a Java 25 toolchain.
 
 ```bash
 ./scripts/verify-local.sh
+```
+
+Run the local storage benchmark:
+
+```bash
+./scripts/benchmark-local.sh
 ```
 
 When Gradle is available:
@@ -61,7 +78,8 @@ gradle clean test
 - [API](docs/api.md)
 - [Benchmarks](docs/benchmarks.md)
 - [Engineering Decisions](docs/decisions.md)
-- [Release Notes](docs/releases/v0.1.0.md)
+- [v0.1.0 Release Notes](docs/releases/v0.1.0.md)
+- [v0.2.0 Release Notes](docs/releases/v0.2.0.md)
 
 ## Phase Roadmap
 
@@ -79,4 +97,4 @@ gradle clean test
 
 ## Lessons Learned
 
-Phase 1 is intentionally conservative. A distributed cache becomes difficult to reason about quickly, so the project starts with explicit module boundaries, documentation habits, and verification scripts before adding behavior.
+Phase 2 demonstrates why even a simple cache deserves careful design. `ConcurrentHashMap` handles map-level concurrency well, but mutable values can still leak bugs unless the storage layer protects its boundaries. Defensive copies are a small cost for a cleaner contract.

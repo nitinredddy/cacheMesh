@@ -1,6 +1,34 @@
 # CacheMesh API
 
-The public protocol is not implemented in Phase 1. This document records the intended direction and will become authoritative when networking begins in Phase 5.
+The public network protocol is not implemented yet. Phase 2 exposes an in-process Java storage API. This document records both the current Java API and the planned TCP protocol direction.
+
+## Current Java API
+
+`CacheStore` is the storage boundary for the single-node cache.
+
+| Method | Behavior |
+| --- | --- |
+| `put(String key, byte[] value)` | Inserts or replaces a value. |
+| `get(String key)` | Returns `Optional<byte[]>`; empty means the key is missing. |
+| `delete(String key)` | Removes a key and returns whether it existed. |
+| `containsKey(String key)` | Returns whether a key is currently stored. |
+| `size()` | Returns the current number of entries. |
+| `clear()` | Removes all entries. |
+
+## Current Validation Rules
+
+| Input | Rule |
+| --- | --- |
+| Key | Must not be null. |
+| Key | Must not be blank. |
+| Value | Must not be null. Empty byte arrays are allowed. |
+
+## Current Storage Semantics
+
+- Values are binary-safe `byte[]` payloads.
+- Values are defensively copied on write and read.
+- `put` is an upsert: inserting a missing key and replacing an existing key use the same method.
+- `delete` is idempotent from a state perspective, but the boolean result reports whether an entry was removed.
 
 ## Planned Commands
 
@@ -39,4 +67,13 @@ The first network protocol will likely be a simple line-oriented TCP protocol. T
 
 ## Examples
 
-Examples will be added when the protocol is implemented.
+Java usage:
+
+```java
+CacheStore store = new InMemoryCacheStore();
+store.put("user:1", "alice".getBytes(StandardCharsets.UTF_8));
+byte[] value = store.get("user:1").orElseThrow();
+boolean removed = store.delete("user:1");
+```
+
+Network examples will be added when the protocol is implemented.

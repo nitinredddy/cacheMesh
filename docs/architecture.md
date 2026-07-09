@@ -2,9 +2,9 @@
 
 This document evolves with the implementation. Diagrams are updated when a feature changes component boundaries, request flow, or deployment topology.
 
-## Phase 1 Architecture
+## Current Architecture
 
-Phase 1 defines the intended architecture but does not yet implement cache behavior.
+Phase 2 implements the local storage engine. Networking, protocol parsing, eviction, TTL, cluster behavior, replication, and metrics remain planned components.
 
 ```mermaid
 flowchart LR
@@ -22,43 +22,43 @@ flowchart LR
 
 ## Component Responsibilities
 
-| Component | Responsibility | Phase |
+| Component | Responsibility | Status |
 | --- | --- | --- |
-| `client` | Client API and future routing decisions | 6 |
-| `common` | Shared value objects and errors | 2 |
-| `networking` | TCP server, connection lifecycle, IO | 5 |
-| `protocol` | Command parsing, validation, response encoding | 5 |
-| `storage` | Single-node key-value operations | 2 |
-| `eviction` | Custom LRU and later eviction policies | 3 |
-| `ttl` | Lazy and active expiration | 4 |
-| `cluster` | Node abstractions and topology coordination | 6 |
-| `hashing` | Consistent hashing and virtual nodes | 7 |
-| `replication` | Primary-replica write propagation | 8 |
-| `membership` | Heartbeats and failure detection | 9 |
-| `metrics` | Counters, timers, gauges | 11 |
-| `util` | Small helpers with strict review before inclusion | Any |
+| `client` | Client API and future routing decisions | Planned for Phase 6 |
+| `common` | Shared domain types and errors | Reserved |
+| `networking` | TCP server, connection lifecycle, IO | Planned for Phase 5 |
+| `protocol` | Command parsing, validation, response encoding | Planned for Phase 5 |
+| `storage` | Single-node key-value operations | Implemented in Phase 2 |
+| `eviction` | Custom LRU and later eviction policies | Planned for Phase 3 |
+| `ttl` | Lazy and active expiration | Planned for Phase 4 |
+| `cluster` | Node abstractions and topology coordination | Planned for Phase 6 |
+| `hashing` | Consistent hashing and virtual nodes | Planned for Phase 7 |
+| `replication` | Primary-replica write propagation | Planned for Phase 8 |
+| `membership` | Heartbeats and failure detection | Planned for Phase 9 |
+| `metrics` | Counters, timers, gauges | Planned for Phase 11 |
+| `util` | Small helpers with strict review before inclusion | Reserved |
 
-## Planned Single-Node Request Lifecycle
+## Single-Node Storage Request Lifecycle
 
 ```mermaid
 sequenceDiagram
-    participant User
-    participant Client
-    participant Protocol
-    participant Storage
-    participant TTL
-    participant Eviction
-    participant Metrics
+    participant Caller
+    participant CacheStore
+    participant InMemoryCacheStore
+    participant ConcurrentHashMap
+    participant CacheEntry
 
-    User->>Client: PUT key value
-    Client->>Protocol: Encode command
-    Protocol->>Storage: Store entry
-    Storage->>TTL: Register expiration metadata
-    Storage->>Eviction: Record access/write
-    Storage->>Metrics: Record latency and write count
-    Storage-->>Protocol: Result
-    Protocol-->>Client: Response
-    Client-->>User: OK
+    Caller->>CacheStore: put(key, value)
+    CacheStore->>InMemoryCacheStore: validate key and value
+    InMemoryCacheStore->>ConcurrentHashMap: compute(key, remappingFunction)
+    ConcurrentHashMap->>CacheEntry: create or replace immutable entry
+    InMemoryCacheStore-->>Caller: return
+
+    Caller->>CacheStore: get(key)
+    CacheStore->>InMemoryCacheStore: validate key
+    InMemoryCacheStore->>ConcurrentHashMap: get(key)
+    ConcurrentHashMap-->>InMemoryCacheStore: CacheEntry
+    InMemoryCacheStore-->>Caller: Optional defensive copy of value
 ```
 
 ## Planned Cluster Topology
@@ -77,23 +77,59 @@ flowchart TB
     NodeC <--> Membership
 ```
 
-## Class Diagram Placeholder
+## Class Diagram
 
-Phase 2 will add the first concrete classes: `CacheStore`, `CacheEntry`, and storage-facing tests. The class diagram will be added when those responsibilities are implemented.
+```mermaid
+classDiagram
+    class CacheStore {
+        <<interface>>
+        +put(String key, byte[] value) void
+        +get(String key) Optional~byte[]~
+        +delete(String key) boolean
+        +containsKey(String key) boolean
+        +size() int
+        +clear() void
+    }
+
+    class InMemoryCacheStore {
+        -ConcurrentMap~String, CacheEntry~ entries
+        -Clock clock
+        +put(String key, byte[] value) void
+        +get(String key) Optional~byte[]~
+        +delete(String key) boolean
+        +containsKey(String key) boolean
+        +size() int
+        +clear() void
+    }
+
+    class CacheEntry {
+        -String key
+        -byte[] value
+        -Instant createdAt
+        -Instant updatedAt
+        +create(String key, byte[] value, Instant now) CacheEntry
+        +replaceValue(byte[] newValue, Instant now) CacheEntry
+        +value() byte[]
+        +valueSizeBytes() int
+    }
+
+    CacheStore <|.. InMemoryCacheStore
+    InMemoryCacheStore --> CacheEntry
+```
 
 ## Data Flow
 
-No runtime data flow exists yet. The intended flow is:
+Current local data flow:
 
-1. Client sends a command.
-2. Protocol layer parses and validates it.
-3. Networking layer dispatches it to the correct local or remote node.
-4. Storage layer executes the operation.
-5. TTL, eviction, replication, and metrics observe or modify the operation according to their contracts.
+1. Caller invokes `CacheStore`.
+2. `InMemoryCacheStore` validates the key and value.
+3. `ConcurrentHashMap` performs the atomic map operation.
+4. `CacheEntry` stores an immutable snapshot of the value and timestamps.
+5. `get` returns a defensive copy so callers cannot mutate stored state.
 
 ## Request Lifecycle
 
-No request lifecycle exists yet because Phase 1 does not implement a server. Phase 5 will define the concrete lifecycle for TCP requests.
+The current request lifecycle is in-process only. Phase 5 will wrap this storage lifecycle with a TCP protocol and server.
 
 ## Cluster Topology
 
