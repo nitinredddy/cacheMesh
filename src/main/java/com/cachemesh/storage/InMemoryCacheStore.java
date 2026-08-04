@@ -1,80 +1,76 @@
-package com.cachemesh.storage;
+package com.cacheMesh.storage;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
+import com.cacheMesh.api.Cache;
+import com.cacheMesh.exceptions.InvalidKeyExceptions;
+import com.cacheMesh.model.CacheEntry;
+
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
-public final class InMemoryCacheStore implements CacheStore {
-    private final ConcurrentMap<String, CacheEntry> entries;
-    private final Clock clock;
+public class InMemoryCacheStore implements Cache, CacheStore {
+
+    private final ConcurrentHashMap<String, CacheEntry> storage;
 
     public InMemoryCacheStore() {
-        this(Clock.systemUTC());
-    }
-
-    public InMemoryCacheStore(Clock clock) {
-        this.entries = new ConcurrentHashMap<>();
-        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        storage = new ConcurrentHashMap<>();
     }
 
     @Override
     public void put(String key, byte[] value) {
-        String validatedKey = validateKey(key);
-        Objects.requireNonNull(value, "value must not be null");
-        Instant now = clock.instant();
 
-        entries.compute(validatedKey, (ignored, existing) -> {
-            if (existing == null) {
-                return CacheEntry.create(validatedKey, value, now);
-            }
+        validateKey(key);
 
-            return existing.replaceValue(value, now);
-        });
+        if (value == null) {
+            throw new IllegalArgumentException("Value cannot be null");
+        }
+
+        storage.put(key, new CacheEntry(value));
     }
 
     @Override
     public Optional<byte[]> get(String key) {
-        CacheEntry entry = entries.get(validateKey(key));
+
+        validateKey(key);
+
+        CacheEntry entry = storage.get(key);
+
         if (entry == null) {
             return Optional.empty();
         }
 
-        return Optional.of(entry.value());
+        return Optional.of(entry.getValue());
     }
 
     @Override
     public boolean delete(String key) {
-        return entries.remove(validateKey(key)) != null;
+
+        validateKey(key);
+
+        return storage.remove(key) != null;
     }
 
     @Override
-    public boolean containsKey(String key) {
-        return entries.containsKey(validateKey(key));
+    public boolean exists(String key) {
+
+        validateKey(key);
+
+        return storage.containsKey(key);
     }
 
     @Override
     public int size() {
-        return entries.size();
+        return storage.size();
     }
 
     @Override
     public void clear() {
-        entries.clear();
+        storage.clear();
     }
 
-    CacheEntry entrySnapshot(String key) {
-        return entries.get(validateKey(key));
-    }
+    private void validateKey(String key) {
 
-    private static String validateKey(String key) {
-        Objects.requireNonNull(key, "key must not be null");
-        if (key.isBlank()) {
-            throw new IllegalArgumentException("key must not be blank");
+        if (key == null || key.isBlank()) {
+            throw new InvalidKeyExceptions("Key cannot be null or blank.");
         }
-
-        return key;
     }
 }

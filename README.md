@@ -1,100 +1,302 @@
 # CacheMesh
 
-CacheMesh is a production-oriented learning project for building a distributed in-memory key-value cache inspired by Redis Cluster. The goal is not to produce a quick demo. The goal is to build the system incrementally while documenting engineering decisions, tradeoffs, failure modes, and test evidence.
+> A Redis-inspired distributed in-memory key-value cache built in Java to explore concurrent programming, caching algorithms, and distributed systems.
 
-## Current Milestone
+![Java](https://img.shields.io/badge/Java-21-orange)
+![Gradle](https://img.shields.io/badge/Gradle-9.2-blue)
+![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
-`v0.2.0 - Single Node Cache`
+---
 
-Phase 2 implements the first working storage engine: a thread-safe single-node cache with `PUT`, `GET`, and `DELETE` behavior backed by `ConcurrentHashMap`.
+## Overview
 
-## Implemented Features
+CacheMesh is a production-oriented distributed caching system built from scratch in Java.
 
-- Binary-safe in-memory values using defensive `byte[]` copies
-- `PUT` insert and replace
-- `GET` lookup with `Optional<byte[]>`
-- `DELETE` with existence reporting
-- Input validation for null and blank keys
-- Immutable `CacheEntry` metadata with creation and update timestamps
-- Local concurrency test coverage
-- Basic local microbenchmark for `PUT` and `GET`
+The goal of this project is **not to recreate Redis**, but to understand and implement the engineering principles behind modern distributed caching systems.
 
-## Target Capabilities
+The project begins as a high-performance, thread-safe, single-node cache and gradually evolves into a distributed system supporting networking, persistence, replication, and cluster management.
 
-- Single-node `PUT`, `GET`, `DELETE`, and `UPDATE`
-- TTL expiration with lazy and active cleanup
-- Custom LRU eviction built from a hash table and doubly linked list
-- TCP server and client protocol
+This project focuses on clean architecture, concurrency, performance, and scalable system design.
+
+---
+
+## Why CacheMesh?
+
+Modern applications cannot rely solely on databases for every request.
+
+Imagine a backend serving millions of users.
+
+```
+Client
+   │
+   ▼
+Backend
+   │
+   ▼
+Database
+```
+
+Every request hitting the database leads to:
+
+- Increased latency
+- Higher infrastructure costs
+- Database bottlenecks
+- Poor scalability
+
+Caching solves this problem.
+
+```
+Client
+   │
+   ▼
+Backend
+   │
+   ▼
+Cache
+   │
+   ▼
+Database
+```
+
+Frequently accessed data is served directly from memory, reducing response times from milliseconds to microseconds while significantly decreasing database load.
+
+CacheMesh is an educational implementation of these concepts.
+
+---
+
+# Project Goals
+
+- Build a production-quality caching engine
+- Learn concurrent programming in Java
+- Understand cache eviction algorithms
+- Implement expiration strategies
+- Build networking from scratch
+- Explore persistence techniques
+- Learn distributed systems through implementation
+- Write clean, maintainable, testable code
+
+---
+
+# Technology Stack
+
+| Component | Technology |
+|------------|------------|
+| Language | Java 21 |
+| Build Tool | Gradle |
+| Testing | JUnit 5 |
+| Concurrency | ConcurrentHashMap |
+| Networking | Java TCP Sockets *(Planned)* |
+| Persistence | Snapshot + Write-Ahead Log *(Planned)* |
+
+---
+
+# Architecture
+
+```
+                    Client
+                       │
+                       ▼
+                 Cache API Layer
+                       │
+        ┌──────────────┼──────────────┐
+        ▼              ▼              ▼
+   Storage Engine   Expiration    Eviction
+                        │              │
+                        └──────┬───────┘
+                               ▼
+                         Cache Entries
+```
+
+The project follows the Single Responsibility Principle where every module owns exactly one responsibility.
+
+| Module | Responsibility |
+|---------|----------------|
+| api | Public cache interface |
+| storage | Data storage engine |
+| model | Cache objects |
+| expiration | TTL management |
+| eviction | Cache replacement policies |
+| metrics | Runtime statistics |
+| benchmark | Performance measurement |
+| exceptions | Custom exceptions |
+
+---
+
+# Development Roadmap
+
+## Version 0.1 — Single Node Cache
+
+### Features
+
+- Thread-safe storage
+- PUT
+- GET
+- DELETE
+- EXISTS
+- SIZE
+- CLEAR
+
+---
+
+## Version 0.2 — Expiration
+
+### Features
+
+- Time-To-Live (TTL)
+- Lazy expiration
+- Background cleanup scheduler
+- Automatic removal of expired entries
+
+---
+
+## Version 0.3 — Eviction
+
+### Features
+
+- Configurable cache capacity
+- Custom LRU eviction policy
+- Access tracking
+- Automatic eviction on capacity overflow
+
+---
+
+## Version 0.4 — Networking
+
+### Features
+
+- TCP Server
+- TCP Client
+- Redis-inspired text protocol
+
+Example
+
+```
+PUT user123 hello
+
+GET user123
+
+DELETE user123
+```
+
+---
+
+## Version 0.5 — Persistence
+
+### Features
+
+- Snapshot persistence
+- Write-Ahead Log (WAL)
+- Crash recovery
+- Startup restoration
+
+---
+
+## Version 0.6 — Distributed Cache
+
+### Features
+
 - Multiple cache nodes
-- Consistent hashing with virtual nodes
+- Consistent hashing
 - Replication
-- Heartbeat-based failure detection
-- Cluster membership and rebalancing
-- Metrics and benchmark reporting
-- Docker and Docker Compose deployment
+- Heartbeats
+- Failure detection
+- Cluster rebalancing
 
-## Architecture Direction
+---
 
-CacheMesh will start as a clean single-node storage engine and evolve into a distributed cache. The codebase is organized around bounded technical packages:
+# Project Structure
 
-- `client`: client-side API and routing
-- `common`: shared domain types
-- `networking`: TCP server, connection handling, and IO boundaries
-- `protocol`: command parsing and response encoding
-- `storage`: core key-value storage
-- `eviction`: eviction policies
-- `ttl`: expiration policy and scheduling
-- `cluster`: node orchestration abstractions
-- `hashing`: consistent hashing and virtual nodes
-- `replication`: primary-replica write propagation
-- `membership`: heartbeats and membership state
-- `metrics`: counters, timers, and gauges
-- `util`: small cross-cutting helpers
-
-## Build
-
-The project is configured for Gradle and Java 25, the latest LTS target selected for this project. This workstation currently has Java 23 installed and no global Gradle binary, so the repository includes local verification scripts until the Gradle wrapper can be generated with a Java 25 toolchain.
-
-```bash
-./scripts/verify-local.sh
+```
+src
+└── main
+    └── java
+        └── com
+            └── cachemesh
+                ├── api
+                ├── benchmark
+                ├── eviction
+                ├── exceptions
+                ├── expiration
+                ├── metrics
+                ├── model
+                └── storage
 ```
 
-Run the local storage benchmark:
+---
 
-```bash
-./scripts/benchmark-local.sh
+# Design Principles
+
+CacheMesh follows several software engineering principles.
+
+- SOLID Principles
+- Composition over Inheritance
+- Clean Architecture
+- Separation of Concerns
+- Thread Safety by Design
+- Immutable Data Models where appropriate
+- Defensive Programming
+
+---
+
+# Learning Objectives
+
+This project explores several important computer science topics.
+
+- Concurrent Programming
+- Java Collections
+- Thread Safety
+- Scheduling
+- Cache Eviction Algorithms
+- Networking
+- Serialization
+- Persistence
+- Distributed Systems
+- Consistent Hashing
+- Replication
+- Fault Tolerance
+
+---
+
+# Current Status
+
+🚧 **Under Active Development**
+
+Current Version
+
+```
+v0.1.0
 ```
 
-When Gradle is available:
+Completed
 
-```bash
-gradle clean test
-```
+- [ ] Storage Engine
+- [ ] Cache API
+- [ ] Cache Entry Model
+- [ ] Unit Tests
 
-## Documentation
+Upcoming
 
-- [Explanations](docs/explanations.md)
-- [Architecture](docs/architecture.md)
-- [API](docs/api.md)
-- [Benchmarks](docs/benchmarks.md)
-- [Engineering Decisions](docs/decisions.md)
-- [v0.1.0 Release Notes](docs/releases/v0.1.0.md)
-- [v0.2.0 Release Notes](docs/releases/v0.2.0.md)
+- TTL Expiration
+- LRU Eviction
+- TCP Server
+- Persistence
+- Distributed Cluster
 
-## Phase Roadmap
+---
 
-1. Project initialization
-2. Single-node cache
-3. Custom LRU eviction
-4. TTL expiration
-5. Networking
-6. Multiple cache nodes
-7. Consistent hashing
-8. Replication
-9. Failure detection
-10. Rebalancing
-11. Metrics
+# Inspiration
 
-## Lessons Learned
+This project is inspired by the design principles behind:
 
-Phase 2 demonstrates why even a simple cache deserves careful design. `ConcurrentHashMap` handles map-level concurrency well, but mutable values can still leak bugs unless the storage layer protects its boundaries. Defensive copies are a small cost for a cleaner contract.
+- Redis
+- Memcached
+- Hazelcast
+- Apache Ignite
+
+CacheMesh is an educational implementation and is not intended to replace these production-grade systems.
+
+---
+
+# License
+
+This project is licensed under the MIT License.
