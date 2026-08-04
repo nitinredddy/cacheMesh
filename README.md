@@ -224,6 +224,27 @@ src
 
 ---
 
+# Running App.java
+
+Run the app from the project root so Java can resolve packages from `src/main/java`.
+
+Using Gradle, if it is installed:
+
+```bash
+gradle run
+```
+
+Using `javac` directly:
+
+```bash
+javac -d build/classes/java/main $(find src/main/java -name "*.java")
+java -cp build/classes/java/main com.cachemesh.App
+```
+
+Do not compile from inside `src/main/java/com/cachemesh`; that makes Java look for imported packages in the wrong place.
+
+---
+
 # Design Principles
 
 CacheMesh follows several software engineering principles.

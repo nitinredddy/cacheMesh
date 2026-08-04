@@ -1,40 +1,29 @@
-package com.cacheMesh;
+package com.cachemesh;
 
-import com.cacheMesh.api.Cache;
-import com.cacheMesh.storage.InMemoryCacheStore;
+import com.cachemesh.api.Cache;
+import com.cachemesh.storage.InMemoryCacheStore;
 
 public class App {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
 
         Cache cache = new InMemoryCacheStore();
 
-        cache.put("user1", "Nitin".getBytes());
+        cache.put("otp", "123456".getBytes(), 5);
 
-        cache.put("city", "Bangalore".getBytes());
+        System.out.println("Immediately after insert:");
+        System.out.println(cache.exists("otp"));
 
-        System.out.println(
-                new String(cache.get("user1").orElseThrow())
-        );
+        Thread.sleep(3000);
 
-        System.out.println(
-                cache.exists("city")
-        );
+        System.out.println("After 3 seconds:");
+        System.out.println(cache.exists("otp"));
 
-        cache.delete("city");
+        Thread.sleep(3000);
 
-        System.out.println(
-                cache.exists("city")
-        );
+        System.out.println("After 6 seconds:");
+        System.out.println(cache.exists("otp"));
 
-        System.out.println(
-                cache.size()
-        );
-
-        cache.clear();
-
-        System.out.println(
-                cache.size()
-        );
+        System.exit(0);
     }
 }
